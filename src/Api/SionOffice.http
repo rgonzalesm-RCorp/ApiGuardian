@@ -1,0 +1,133 @@
+# Pruebas manuales SionOffice (Fase 4). Ejecutar contra la API local con la base de DESARROLLO.
+# Antes: ejecutar src/query/sionoffice_cuenta.sql y ajustar las variables de abajo.
+#   - @bancoSionPay: 0 (SION PAY es banco virtual, sin registro en administracionbanco)
+#   - @bancoOtro:    lbanco_id de cualquier otro banco activo
+#   - @cuentaId:     lCuentaId devuelto por el caso 2
+@host = http://localhost:5237
+@usuarioSO = PRUEBA-SO-001
+@bancoSionPay = 0
+@bancoOtro = 0
+@cuentaId = 0
+
+### 1. Catálogos (tipos de cuenta + bancos)
+GET {{host}}/api/SionOffice/catalogos
+
+### 2. Alta válida → status true y data.lCuentaId
+POST {{host}}/api/SionOffice/cuenta/insert
+Content-Type: application/json
+usuario: prueba-sionoffice
+
+{
+  "lUsuarioIdSO": "{{usuarioSO}}",
+  "lBancoId": {{bancoOtro}},
+  "lTipoCuentaId": 1,
+  "sNroCuenta": "0012345678",
+  "sNombre": "juan perez",
+  "sCarnet": "1234567 sc",
+  "estado": 1
+}
+
+### 3. Consultar por usuario → la cuenta del caso 2, nombre y carnet en mayúsculas
+GET {{host}}/api/SionOffice/cuenta
+usuarioIdSO: {{usuarioSO}}
+
+### 4. Consultar por id
+GET {{host}}/api/SionOffice/cuenta/id
+lCuentaId: {{cuentaId}}
+
+### 5. Segunda cuenta activa del mismo usuario → status false "ya tiene una cuenta activa"
+POST {{host}}/api/SionOffice/cuenta/insert
+Content-Type: application/json
+
+{
+  "lUsuarioIdSO": "{{usuarioSO}}",
+  "lBancoId": {{bancoOtro}},
+  "lTipoCuentaId": 2,
+  "sNroCuenta": "999",
+  "sNombre": "JUAN PEREZ",
+  "sCarnet": "1234567",
+  "estado": 1
+}
+
+### 6. Tipo 3 (Sion Pay) con banco que no es SION PAY → status false
+PUT {{host}}/api/SionOffice/cuenta/update
+Content-Type: application/json
+
+{
+  "lCuentaId": {{cuentaId}},
+  "lBancoId": {{bancoOtro}},
+  "lTipoCuentaId": 3,
+  "sNroCuenta": "0012345678",
+  "sNombre": "JUAN PEREZ",
+  "sCarnet": "1234567 SC",
+  "estado": 1
+}
+
+### 7. Tipo 0 (No Tiene Cuenta) con banco que no es SION PAY → status false
+PUT {{host}}/api/SionOffice/cuenta/update
+Content-Type: application/json
+
+{
+  "lCuentaId": {{cuentaId}},
+  "lBancoId": {{bancoOtro}},
+  "lTipoCuentaId": 0,
+  "sNroCuenta": "0012345678",
+  "sNombre": "JUAN PEREZ",
+  "sCarnet": "1234567 SC",
+  "estado": 1
+}
+
+### 8. Tipo 0 con banco SION PAY → status true (sin header usuario: auditoría = lUsuarioIdSO)
+PUT {{host}}/api/SionOffice/cuenta/update
+Content-Type: application/json
+
+{
+  "lCuentaId": {{cuentaId}},
+  "lBancoId": {{bancoSionPay}},
+  "lTipoCuentaId": 0,
+  "sNroCuenta": "70000001",
+  "sNombre": "JUAN PEREZ",
+  "sCarnet": "1234567 SC",
+  "estado": 1
+}
+
+### 9. Cambiar el dueño de la cuenta → status false
+PUT {{host}}/api/SionOffice/cuenta/update
+Content-Type: application/json
+
+{
+  "lCuentaId": {{cuentaId}},
+  "lUsuarioIdSO": "OTRO-USUARIO",
+  "lBancoId": {{bancoSionPay}},
+  "lTipoCuentaId": 3,
+  "sNroCuenta": "70000001",
+  "sNombre": "JUAN PEREZ",
+  "sCarnet": "1234567 SC",
+  "estado": 1
+}
+
+### 10. Banco inexistente y campos vacíos → status false
+POST {{host}}/api/SionOffice/cuenta/insert
+Content-Type: application/json
+
+{
+  "lUsuarioIdSO": "PRUEBA-SO-002",
+  "lBancoId": 999999,
+  "lTipoCuentaId": 1,
+  "sNroCuenta": "",
+  "sNombre": "",
+  "sCarnet": "",
+  "estado": 1
+}
+
+### 11. Eliminar → status true; repetir → status false "No se encontró una cuenta activa"
+DELETE {{host}}/api/SionOffice/cuenta/delete
+lCuentaId: {{cuentaId}}
+usuario: prueba-sionoffice
+
+### 12. Tras eliminar, consultar por usuario → status false "no tiene una cuenta activa"; luego el caso 2 vuelve a funcionar
+GET {{host}}/api/SionOffice/cuenta
+usuarioIdSO: {{usuarioSO}}
+
+### Limpieza (ejecutar en la base de desarrollo, no aquí):
+# DELETE FROM sionofficecuenta WHERE lusuarioidso IN ('PRUEBA-SO-001','PRUEBA-SO-002');
