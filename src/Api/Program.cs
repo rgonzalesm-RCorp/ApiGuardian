@@ -107,6 +107,7 @@ builder.Services.AddScoped<IAdministracionObservacionComisionRepository, Adminis
 builder.Services.AddScoped<IAdministracionBuscarAsesorRepository, AdministracionBuscarAsesorRepository>();
 builder.Services.AddScoped<IAdministracionCuentaBancoRepository, AdministracionCuentaBancoRepository>();
 builder.Services.AddScoped<IAdministracionBancoRepository, AdministracionBancoRepository>();
+builder.Services.AddScoped<ISionOfficeRepository, SionOfficeRepository>();
 builder.Services.AddScoped<IAdministracionDescuentoComisionRepository, AdministracionDescuentoComisionRepository>();
 builder.Services.AddScoped<IMigracionAplicacionesProrrateoRepository, MigracionAplicacionesProrrateoRepository>();
 builder.Services.AddScoped<IAdministracionNivelRepository, AdministracionNivelRepository>();
@@ -144,6 +145,7 @@ builder.Services.AddScoped<IAdministracionBuscarAsesorService, AdministracionBus
 builder.Services.AddScoped<IAdministracionCicloFacturaService, AdministracionCicloFacturaService>();
 builder.Services.AddScoped<IProcesoFacturacionService, ProcesoFacturacionService>();
 builder.Services.AddScoped<IAdministracionBancoService, AdministracionBancoService>();
+builder.Services.AddScoped<ISionOfficeService, SionOfficeService>();
 builder.Services.AddScoped<IAdministracionComplejoService, AdministracionComplejoService>();
 builder.Services.AddScoped<IAdministracionContactoService, AdministracionContactoService>();
 builder.Services.AddScoped<IAdministracionCuentaBancoService, AdministracionCuentaBancoService>();

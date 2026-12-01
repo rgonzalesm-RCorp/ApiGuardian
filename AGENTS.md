@@ -157,6 +157,7 @@ Salvo Aplicaciones, la ruta base es `/api/{NombreControllerSinController}`. La s
 | `/api/CuotasVentaResidual` | `GET /cuotas/venta/residual`, `POST /cuotas/venta/residual` |
 | `/api/Reportes` | `GET /comisiones`, `/aplicaciones`, `/descuento/empresa`, `/facturacion`, `/prorrateo`, `/comision/servicio`, `/pagar/comision`, `/plan/carrera`, `/ascenso/rango` |
 | `/api/Utils` | `GET /administracion/semana/ciclo`, `/administracion/departamento`, `/administracion/tipo/contrato`, `/administracion/estado/contrato`, `/administracion/tipo/baja`, `/administracion/pais`, `/tipo/descuento` |
+| `/api/SionOffice` | `GET /catalogos`, `GET /cuenta`, `GET /cuenta/id`, `POST /cuenta/insert`, `PUT /cuenta/update`, `DELETE /cuenta/delete` |
 | `/api/aplicaciones` | `GET /vista-previa`, `POST /aplicar` |
 
 Para conocer el contrato exacto de una ruta, leer primero su acción y luego la interfaz inyectada. Muchos `GET` y `DELETE` requieren headers como `lCicloId`, `LCicloId`, `Usuario`, IDs, `page`, `pageSize` y `search`; la capitalización varía en el código, aunque HTTP trata los nombres de cabecera sin distinguir mayúsculas.
