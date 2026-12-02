@@ -50,7 +50,9 @@ public sealed partial class SimulacionService
     // Monto del bono par según cuántas personas directas vendieron y la moneda del ciclo.
     internal static decimal MontoBonoPar(int personasQueVendieron, MonedaCiclo moneda)
     {
-        var tramo = personasQueVendieron switch
+        var cantidadPares = personasQueVendieron / 2;
+
+        var tramo = cantidadPares switch
         {
             >= 10 => 4,
             >= 8 => 3,
