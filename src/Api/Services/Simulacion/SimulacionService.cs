@@ -275,7 +275,7 @@ public sealed partial class SimulacionService : ISimulacionService
             _log.Info(logId, NOMBRE_ARCHIVO, nameof(EjecutarCorridaAsync), $"COMISION RESIDUAL Ciclo {ciclo.LCicloId}: moneda {moneda} bonoResidual: {bonoResidual.Mensaje}.");
 
             paso = "BONO PAR";
-            var bonoPar = await BonoParAsync(logId, usuario, ciclo.LCicloId, ciclo.Inicio, ciclo.Fin);
+            var bonoPar = await BonoParAsync(logId, usuario, ciclo.LCicloId, ciclo.Inicio, ciclo.Fin, moneda);
             if (!bonoPar.Exito)
                 return await CerrarConErrorAsync(logId, candado.Id, paso, bonoPar.Mensaje);
             _log.Info(logId, NOMBRE_ARCHIVO, nameof(EjecutarCorridaAsync), $"BONO PAR Ciclo {ciclo.LCicloId}: moneda {moneda} bonoPar: {bonoPar.Mensaje}.");
