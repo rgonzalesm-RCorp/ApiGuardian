@@ -9,7 +9,8 @@ namespace ApiGuardian.Infrastructure.Repositories.Simulacion;
 public sealed partial class SimulacionRepositorio
 {
     // Copia propia de ScriptGrd.QueryBonoPar() para la simulación (el original lo usa el proceso principal).
-    // Diferencia: 10 personas que vendieron pagan 2000 (el original usa "> 10" y con 10 exactas el bono queda en 0).
+    // Diferencia: la consulta solo cuenta personas que vendieron (mínimo 2); el monto lo asigna
+    // SimulacionService.MontoBonoPar según la moneda del ciclo (el original lo fija en $us y usa "> 10").
     private const string SqlBonoPar = @"
         SELECT * FROM(
             SELECT
@@ -17,14 +18,6 @@ public sealed partial class SimulacionRepositorio
                 , CT.SNombreCompleto SNombreGanador
                 , CT.scedulaidentidad SCedulaIdentidadGanador
                 , COUNT(*)PersonaQueVendieron
-                , case
-                    when  TRUNCATE(COUNT(*), 0) BETWEEN 2 AND 3 THEN 200
-                    when  TRUNCATE(COUNT(*), 0) BETWEEN 4 AND 5 THEN 700
-                    when  TRUNCATE(COUNT(*), 0) BETWEEN 6 AND 7 THEN 1100
-                    when  TRUNCATE(COUNT(*), 0) BETWEEN 8 AND 9 THEN 1400
-                    when  TRUNCATE(COUNT(*), 0) >= 10 THEN 2000
-                    ELSE 0
-                END Bono
                 , sum(DAT.CantVta) CantidadVenta
                 , GROUP_CONCAT(DAT.VId)VendedoresId
                 , GROUP_CONCAT(DAT.LContratoId)LContratoId
@@ -52,7 +45,7 @@ public sealed partial class SimulacionRepositorio
             )DAT
             INNER JOIN administracioncontacto CT ON CT.lcontacto_id = DAT.GId
             GROUP BY CT.lcontacto_id, CT.SNombreCompleto, CT.scedulaidentidad
-        ) DATG where DATG.Bono > 0 ORDER BY SNombreGanador";
+        ) DATG where DATG.PersonaQueVendieron >= 2 ORDER BY SNombreGanador";
 
     // Asesores con ventas tipo 1 y 2 (crédito y contado) en un periodo. Lo usa el bono par para la ventana de 3 meses.
     private const string SqlAsesoresConVenta = @"
