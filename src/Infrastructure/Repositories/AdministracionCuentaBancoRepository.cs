@@ -140,7 +140,7 @@ public class AdministracionCuentaBancoRepository : IAdministracionCuentaBancoRep
                 lcodigobanco = @LCodigoBanco,
                 cbaja = @CBaja,
                 snombrecompleto = @SNombreCompleto,
-                dtfecharegistro = @FechaRegistro,
+                -- dtfecharegistro NO se actualiza nunca desde Ingreso de cuentas (regla de negocio).
                 scedulaidentidad = @SCedulaIdentidad,
                 lnit = @LNit,
                 susuariomod = @Usuario,
@@ -164,7 +164,6 @@ public class AdministracionCuentaBancoRepository : IAdministracionCuentaBancoRep
                 data.LCodigoBanco,
                 data.CBaja,
                 data.SNombreCompleto,
-                data.FechaRegistro,
                 data.SCedulaIdentidad,
                 data.LNit,
                 Usuario = data.usuario,
