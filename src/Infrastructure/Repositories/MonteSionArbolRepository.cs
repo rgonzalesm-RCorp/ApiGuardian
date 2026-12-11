@@ -10,6 +10,29 @@ public sealed class MonteSionArbolRepository : IMonteSionArbolRepository
 {
     private const string NombreArchivo = "MonteSionArbolRepository.cs";
     private const int TamanioLote = 500;
+
+    // Teléfono y ventas se leen en vivo (no se guardan en la foto del árbol):
+    // - Teléfono: administracioncontacto.stelefonomovil (búsqueda por PK, barata por fila).
+    // - MontoVentas: SUM(dprecio) de los contratos donde la persona es el asesor (lasesor_id)
+    //   y la fecha del contrato cae dentro del ciclo del árbol (mismo criterio de fechas que MonteSionRepository).
+    //   Las ventas se agrupan UNA vez por consulta en la tabla derivada ventas_ciclo; un subquery
+    //   correlacionado por fila recorría administracioncontrato por cada persona y superaba el timeout.
+    private const string ColumnasTelefonoYVentas = @"
+                   (SELECT contacto.stelefonomovil
+                    FROM administracioncontacto contacto
+                    WHERE contacto.lcontacto_id = montesion_arbol.lcontacto_id) AS STelefonoMovil,
+                   IFNULL(ventas_ciclo.Total, 0) AS MontoVentas";
+
+    // Requiere el parámetro @LCicloId (todas las consultas del árbol lo tienen).
+    private const string JoinVentasCiclo = @"
+            LEFT JOIN (
+                SELECT contrato.lasesor_id, SUM(contrato.dprecio) AS Total
+                FROM administracioncontrato contrato, administracionciclo ciclo
+                WHERE ciclo.lciclo_id = @LCicloId
+                  AND contrato.dtfecha >= DATE(ciclo.dtfechainicio)
+                  AND contrato.dtfecha < DATE_ADD(DATE(ciclo.dtfechafin), INTERVAL 1 DAY)
+                GROUP BY contrato.lasesor_id
+            ) ventas_ciclo ON ventas_ciclo.lasesor_id = montesion_arbol.lcontacto_id";
     private readonly DapperContext _context;
     private readonly ILogService _log;
 
@@ -109,10 +132,12 @@ public sealed class MonteSionArbolRepository : IMonteSionArbolRepository
                    snombrecompleto AS SNombreCompleto,
                    nivel AS Nivel,
                    ruta AS Ruta,
+" + ColumnasTelefonoYVentas + @",
                    (SELECT COUNT(*) FROM montesion_arbol hijo
                     WHERE hijo.lciclo_id = montesion_arbol.lciclo_id
                       AND hijo.lpadre_contacto_id = montesion_arbol.lcontacto_id) AS CantidadHijos
             FROM montesion_arbol
+" + JoinVentasCiclo + @"
             WHERE lciclo_id = @LCicloId AND lcontacto_id = @LContactoId;";
 
         try
@@ -146,8 +171,10 @@ public sealed class MonteSionArbolRepository : IMonteSionArbolRepository
                    lpadre_contacto_id AS LPadreContactoId,
                    snombrecompleto AS SNombreCompleto,
                    nivel AS Nivel,
-                   ruta AS Ruta
+                   ruta AS Ruta,
+" + ColumnasTelefonoYVentas + @"
             FROM montesion_arbol
+" + JoinVentasCiclo + @"
             WHERE lciclo_id = @LCicloId AND lcontacto_id IN @ContactoIds
             ORDER BY nivel;";
 
@@ -180,12 +207,14 @@ public sealed class MonteSionArbolRepository : IMonteSionArbolRepository
                    snombrecompleto AS SNombreCompleto,
                    nivel AS Nivel,
                    ruta AS Ruta,
+" + ColumnasTelefonoYVentas + @",
                    (SELECT COUNT(*) FROM montesion_arbol hijo
                     WHERE hijo.lciclo_id = montesion_arbol.lciclo_id
                       AND hijo.lpadre_contacto_id = montesion_arbol.lcontacto_id) AS CantidadHijos
             FROM montesion_arbol
+" + JoinVentasCiclo + @"
             WHERE lciclo_id = @LCicloId AND lpadre_contacto_id = @PadreId
-            ORDER BY snombrecompleto;";
+            ORDER BY MontoVentas DESC, snombrecompleto;";
 
         try
         {
@@ -215,12 +244,14 @@ public sealed class MonteSionArbolRepository : IMonteSionArbolRepository
                    snombrecompleto AS SNombreCompleto,
                    nivel AS Nivel,
                    ruta AS Ruta,
+" + ColumnasTelefonoYVentas + @",
                    (SELECT COUNT(*) FROM montesion_arbol hijo
                     WHERE hijo.lciclo_id = montesion_arbol.lciclo_id
                       AND hijo.lpadre_contacto_id = montesion_arbol.lcontacto_id) AS CantidadHijos
             FROM montesion_arbol
+" + JoinVentasCiclo + @"
             WHERE lciclo_id = @LCicloId AND lpadre_contacto_id IS NULL
-            ORDER BY snombrecompleto;";
+            ORDER BY MontoVentas DESC, snombrecompleto;";
 
         try
         {
@@ -248,12 +279,14 @@ public sealed class MonteSionArbolRepository : IMonteSionArbolRepository
                    snombrecompleto AS SNombreCompleto,
                    nivel AS Nivel,
                    ruta AS Ruta,
+" + ColumnasTelefonoYVentas + @",
                    (SELECT COUNT(*) FROM montesion_arbol hijo
                     WHERE hijo.lciclo_id = montesion_arbol.lciclo_id
                       AND hijo.lpadre_contacto_id = montesion_arbol.lcontacto_id) AS CantidadHijos
             FROM montesion_arbol
+" + JoinVentasCiclo + @"
             WHERE lciclo_id = @LCicloId AND snombrecompleto LIKE @Texto
-            ORDER BY snombrecompleto
+            ORDER BY MontoVentas DESC, snombrecompleto
             LIMIT 20;";
 
         try

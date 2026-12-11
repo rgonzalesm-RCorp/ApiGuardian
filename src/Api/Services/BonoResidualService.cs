@@ -267,6 +267,14 @@ public sealed class BonoResidualService : IBonoResidualService
         }
     }
 
+    // Monto del bono par por personas que vendieron y moneda del ciclo; sin monto no hay bono.
+    private static List<ItemBonoPar> AsignarMontoBonoPar(List<ItemBonoPar> listado, MonedaCiclo moneda)
+    {
+        foreach (var item in listado)
+            item.Bono = BonoParMontos.Calcular(item.PersonaQueVendieron, moneda);
+        return listado.Where(item => item.Bono > 0).ToList();
+    }
+
     public async Task<BonoResidualGuardadoResult> ObtenerBonoParAsync(
         string usuario,
         int cicloId,
@@ -281,6 +289,10 @@ public sealed class BonoResidualService : IBonoResidualService
                 {
                     Mensaje = $"No se encontró el ciclo {cicloId}.",
                 };
+            // El monto del bono par depende de la moneda del ciclo. Se valida antes de calcular.
+            var moneda = AdministracionCicloMonedaExtensions.ValidarMoneda(cicloId, ciclo.Data.Moneda);
+            if (!moneda.Success)
+                return new BonoResidualGuardadoResult { Mensaje = moneda.Mensaje };
             var inicio = ciclo.Data.DtFechaInicio ?? string.Empty;
             var fin = ciclo.Data.DtFechaFin ?? string.Empty;
             var bonos = await _bonoParRepository.GetBonoPar(logTransaccionId, usuario, inicio, fin);
@@ -314,6 +326,7 @@ public sealed class BonoResidualService : IBonoResidualService
                         || habilitados.Contains(x.LContctoGanadorId))
                 )
                 .ToList();
+            listado = AsignarMontoBonoPar(listado, moneda.Moneda);
 
             var xls = await new BonoParXls().GetBonoParXls(listado);
             var siguiente = await _controlProcesoRepository.GetSiguientePaso(
@@ -1187,6 +1200,10 @@ public sealed class BonoResidualService : IBonoResidualService
                 {
                     Mensaje = $"No se encontró el ciclo {cicloId}.",
                 };
+            // El monto del bono par depende de la moneda del ciclo. Se valida antes de iniciar el paso.
+            var moneda = AdministracionCicloMonedaExtensions.ValidarMoneda(cicloId, ciclo.Data.Moneda);
+            if (!moneda.Success)
+                return new BonoResidualGuardadoResult { Mensaje = moneda.Mensaje };
             var inicio = ciclo.Data.DtFechaInicio ?? string.Empty;
             var fin = ciclo.Data.DtFechaFin ?? string.Empty;
             if (string.IsNullOrWhiteSpace(inicio) || string.IsNullOrWhiteSpace(fin))
@@ -1268,6 +1285,7 @@ public sealed class BonoResidualService : IBonoResidualService
                     && ganadoresConVenta.Contains(item.LContctoGanadorId)
                 )
                 .ToList();
+            listado = AsignarMontoBonoPar(listado, moneda.Moneda);
 
             if (listado.Count == 0)
             {

@@ -122,10 +122,18 @@ public sealed partial class SimulacionService
         foreach (var resultado in resultados)
             resultado.Moneda = moneda.ToString();
 
+        // Control de consistencia (copia del criterio de MonteSionService.ObtenerDiferencias): solo avisa en el log.
+        foreach (var diferencia in resultados.Where(resultado => resultado.Califica && resultado.NivelPorProduccionId > resultado.NivelAlcanzadoId))
+        {
+            _log.Warning(logId, NOMBRE_ARCHIVO, nameof(CalcularRangosMonteSionAsync),
+                $"Monte Sion ciclo {cicloId}: contacto {diferencia.EmprendedorId} ({diferencia.EmprendedorNombre}) queda en {diferencia.RangoFinal} " +
+                $"pero su producción válida ({diferencia.ProduccionValidaTotal:N2}) alcanza {diferencia.RangoPorProduccion}.");
+        }
+
         return (true, "Rangos MonteSion calculados correctamente.", resultados);
     }
 
-    // Copia de MonteSionService.CalcularRango.
+    // Copia de MonteSionService.CalcularRango (control RangoPorProduccion incluido).
     private MonteSionResultadoRango CalcularRangoMonteSion(
         MonteSionContactoRed emprendedor,
         int cicloId,
@@ -140,13 +148,41 @@ public sealed partial class SimulacionService
         MonteSionRangoConfiguracion rangoEmprendedor)
     {
         var equipos = ObtenerEquiposMonteSion(emprendedor.EmprendedorId, contactosPorId, padrePorAsesor, ventasPorEmprendedor);
+        var resultado = CalcularRangoSegunReglasMonteSion(
+            emprendedor, cicloId, equipos, rangos, nivelActualId, rangoActual,
+            primeraVentaDesdeMayo2026, tieneVentaAntesDeMayo2026, rangoEmprendedor);
+
+        // Control: rango más alto por producción válida, evaluando todos los rangos sin reglas especiales.
+        var porProduccion = EvaluarRangosMonteSionRecursivamente(rangos, 0, equipos, []);
+        var rangoPorProduccion = porProduccion is null
+            ? null
+            : rangos.First(rango => string.Equals(rango.Nombre, porProduccion.Rango, StringComparison.OrdinalIgnoreCase));
+        resultado.NivelPorProduccionId = rangoPorProduccion?.NivelId ?? 0;
+        resultado.RangoPorProduccion = rangoPorProduccion?.Nombre ?? MonteSionRangoSinCalificacion;
+        return resultado;
+    }
+
+    // Copia de MonteSionService.CalcularRangoSegunReglas. IMPORTANTE: la regla está duplicada;
+    // cualquier cambio en MonteSionService se debe repetir aquí.
+    private MonteSionResultadoRango CalcularRangoSegunReglasMonteSion(
+        MonteSionContactoRed emprendedor,
+        int cicloId,
+        List<MonteSionEquipoProduccion> equipos,
+        List<MonteSionRangoConfiguracion> rangos,
+        int nivelActualId,
+        string rangoActual,
+        bool primeraVentaDesdeMayo2026,
+        bool tieneVentaAntesDeMayo2026,
+        MonteSionRangoConfiguracion rangoEmprendedor)
+    {
         var produccionTotal = equipos.Sum(equipo => equipo.ProduccionReal);
 
-        // Desde mayo de 2026, la primera venta ingresa al vendedor como Emprendedor.
+        // Desde mayo de 2026, la primera venta ingresa al vendedor como Emprendedor, salvo que su producción
+        // ya alcance un rango superior: en ese caso toma el rango más alto que califica (ruta normal, con VME).
         // Los vendedores con una venta anterior a mayo de 2026 no califican a Emprendedor y empiezan desde Leader.
         if (nivelActualId < rangoEmprendedor.NivelId)
         {
-            if (primeraVentaDesdeMayo2026)
+            if (primeraVentaDesdeMayo2026 && !AlcanzaRangoSuperiorAEmprendedorMonteSion(rangos, rangoEmprendedor, equipos))
             {
                 var evaluacionEmprendedor = EvaluarRangoMonteSion(rangoEmprendedor, equipos);
                 evaluacionEmprendedor.Califica = true;
@@ -171,7 +207,7 @@ public sealed partial class SimulacionService
                 };
             }
 
-            if (!tieneVentaAntesDeMayo2026)
+            if (!primeraVentaDesdeMayo2026 && !tieneVentaAntesDeMayo2026)
             {
                 return new MonteSionResultadoRango
                 {
@@ -224,6 +260,13 @@ public sealed partial class SimulacionService
             Evaluaciones = evaluaciones,
         };
     }
+
+    private static bool AlcanzaRangoSuperiorAEmprendedorMonteSion(
+        List<MonteSionRangoConfiguracion> rangos,
+        MonteSionRangoConfiguracion rangoEmprendedor,
+        IEnumerable<MonteSionEquipoProduccion> equipos) =>
+        EvaluarRangosMonteSionRecursivamente(
+            rangos.Where(rango => rango.NivelId > rangoEmprendedor.NivelId).ToList(), 0, equipos, []) is not null;
 
     // Copia de MonteSionService.CalcularBeneficio.
     private static MonteSionBeneficioRango CalcularBeneficioMonteSion(

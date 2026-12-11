@@ -58,6 +58,15 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddHttpClient();
+// La configuración de Aplicaciones (incluida HabilitarPasarelaFacturacion) se lee SOLO de appsettings.json,
+// sin overrides por ambiente (appsettings.{Environment}.json, variables de entorno, etc.).
+var configuracionAplicaciones = new ConfigurationBuilder()
+    .SetBasePath(builder.Environment.ContentRootPath)
+    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+    .Build()
+    .GetSection("Aplicaciones")
+    .Get<ConfiguracionAplicaciones>() ?? new ConfiguracionAplicaciones();
+builder.Services.AddSingleton(configuracionAplicaciones);
 builder.Services.AddSingleton<IAplicacionesBackgroundQueue, AplicacionesBackgroundQueue>();
 builder.Services.AddHostedService<AplicacionesBackgroundService>();
 //builder.Services.AddHostedService<MiCronJob>();

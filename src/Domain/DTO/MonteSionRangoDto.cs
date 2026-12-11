@@ -126,6 +126,23 @@ public sealed class MonteSionResultadoRango
     public MonteSionBeneficioRango? Beneficio { get; set; }
     public MonteSionEvaluacionRango? RangoEvaluado { get; set; }
     public List<MonteSionEvaluacionRango> Evaluaciones { get; set; } = [];
+    // Control: rango más alto que califica solo por producción válida (con VME), sin reglas especiales.
+    // Si es mayor que NivelAlcanzadoId, el rango final quedó por debajo de su producción.
+    public int NivelPorProduccionId { get; set; }
+    public string? RangoPorProduccion { get; set; }
+}
+
+// Contacto cuyo rango final quedó por debajo del rango que le da su producción.
+public sealed class MonteSionDiferenciaRango
+{
+    public int EmprendedorId { get; set; }
+    public string? Codigo { get; set; }
+    public string EmprendedorNombre { get; set; } = string.Empty;
+    public decimal ProduccionValidaTotal { get; set; }
+    public int NivelAlcanzadoId { get; set; }
+    public string? RangoFinal { get; set; }
+    public int NivelPorProduccionId { get; set; }
+    public string? RangoPorProduccion { get; set; }
 }
 
 // Nivel de administracionnivel (nombre, % liderazgo) con su plan de carrera vigente
@@ -152,6 +169,8 @@ public sealed class MonteSionGuardadoResultado
     public int RegistrosPlan { get; set; }
     public int RegistrosReporte { get; set; }
     public int Ascensos { get; set; }
+    // Aviso (no bloquea el guardado): contactos con rango final menor al de su producción.
+    public List<MonteSionDiferenciaRango> Diferencias { get; set; } = [];
 }
 
 public sealed class MonteSionMigracionResultado

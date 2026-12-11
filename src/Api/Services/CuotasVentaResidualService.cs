@@ -1,5 +1,6 @@
 using ApiGuardian.Application.Interfaces;
 using ApiGuardian.Domain.Entities;
+using ApiGuardian.Infrastructure.Services;
 
 namespace CleanDapperApi.Api.Services;
 
@@ -11,6 +12,7 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
     private readonly IAdministracionCicloRepository _cicloRepository;
     private readonly IControlProcesoRepository _controlProcesoRepository;
     private readonly IContactosSoloEspecialesService _soloEspecialesService;
+    private readonly CambioDolarService _cambioDolarService;
 
     public CuotasVentaResidualService(
         ICuotasVentaResidualRepository repository,
@@ -18,9 +20,11 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
         IAdministracionHabilitacionComisionRepository habilitacionRepository,
         IAdministracionCicloRepository cicloRepository,
         IControlProcesoRepository controlProcesoRepository,
-        IContactosSoloEspecialesService soloEspecialesService
+        IContactosSoloEspecialesService soloEspecialesService,
+        CambioDolarService cambioDolarService
     )
     {
+        _cambioDolarService = cambioDolarService;
         _soloEspecialesService = soloEspecialesService;
         _repository = repository;
         _ventaPersonal = ventaPersonal;
@@ -73,7 +77,8 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
                 productos.ListadoProductosPagarMensuales,
                 ventasPersonal.ListadoAdministracionVentaPersonal,
                 personas,
-                soloEspeciales.Contactos
+                soloEspeciales.Contactos,
+                fechas.Moneda
             );
             var xls = await new ComisionVentaResidualXls().GetComisionVentaResidualXlS(listado);
             return (
@@ -168,7 +173,8 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
                 productos.ListadoProductosPagarMensuales,
                 ventasPersonal.ListadoAdministracionVentaPersonal,
                 habilitaciones.Data,
-                soloEspeciales.Contactos
+                soloEspeciales.Contactos,
+                fechas.Moneda
             );
             var fechaActual = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             var updates = listado
@@ -267,12 +273,13 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
         return (true, r.Mensaje, r.Data.DtFechaInicio, r.Data.DtFechaFin, moneda.Moneda);
     }
 
-    private static async Task<List<ListadoComisionCuotaResidual>> ConstruirListadoAsync(
+    private async Task<List<ListadoComisionCuotaResidual>> ConstruirListadoAsync(
         IEnumerable<VentaResidual> cuotas,
         IEnumerable<ProductosPagarMensuales> productos,
         IEnumerable<AdministracionVentaPersonal> ventasPersonal,
         IEnumerable<ItemHabilitacionComision> habilitaciones,
-        HashSet<int> soloEspeciales
+        HashSet<int> soloEspeciales,
+        MonedaCiclo moneda
     )
     {
         var bloqueados = HabilitacionComisionHelper.GetContactosBloqueadosParaComision(
@@ -298,12 +305,17 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
             p => p.Snroventa.Trim(),
             async (venta, producto) =>
             {
+                // Ciclo BS: si la venta es anterior al corte de venta residual (2026-11-30), la comisión
+                // mensual guardada (Mens_Pagar) se expresa en BOB al TC histórico. Si no, factor 1 (sin cambio).
+                var factor = _cambioDolarService.FactorComisionVentaResidual(venta.Fecha, moneda);
+                var convertir = factor != 1m;
+                var mensPagar = Convert.ToDecimal(producto.MensPagar) * factor;
                 var comision = await GetComisionAsync(
                     Convert.ToInt32(producto.CuotAccPen),
                     Convert.ToInt32(producto.CuotPagadas),
                     venta.NroCuota,
                     venta.NroCuotaPagables,
-                    Convert.ToDecimal(producto.MensPagar)
+                    mensPagar
                 );
                 return new ListadoComisionCuotaResidual
                 {
@@ -338,7 +350,9 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
                     CuotPagadas = producto.CuotPagadas,
                     Inicial10 = producto.Inicial10,
                     MontPagar = producto.MontPagar,
-                    MensPagar = producto.MensPagar,
+                    MensPagar = convertir
+                        ? _cambioDolarService.RedondearMonto(mensPagar)
+                        : producto.MensPagar,
                     CiclosHabilitados = producto.CiclosHabilitados,
                     Terminado = producto.Terminado,
                     LasesorId = producto.LasesorId,
@@ -347,7 +361,9 @@ public sealed class CuotasVentaResidualService : ICuotasVentaResidualService
                     EsHabilitado =
                         producto.LasesorId.HasValue
                         && habilitados.Contains(producto.LasesorId.Value),
-                    TotalComision = comision.Comision,
+                    TotalComision = convertir
+                        ? _cambioDolarService.RedondearMonto(comision.Comision)
+                        : comision.Comision,
                     TotalCuotasComisionables = comision.CuotasComisionables,
                     TotalCuotasContabilizar = comision.CuotasContabilizar,
                 };

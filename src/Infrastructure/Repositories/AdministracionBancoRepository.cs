@@ -11,6 +11,16 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
     private readonly DapperContext _context;
     private readonly ILogService _log;
     private string NOMBREARCHIVO = "AdministracionBancoRepository.cs";
+
+    // Desmarca cualquier otro banco como banco de pago de la empresa (solo puede haber uno).
+    private const string QUERY_DESMARCAR_PAGO_EMPRESA = @"
+            UPDATE administracionbanco
+            SET bpagoempresa = 0,
+                fechamod = NOW(),
+                usuariomod = @Usuario
+            WHERE bpagoempresa = 1
+              AND lbanco_id <> @LBancoId;
+        ";
     public AdministracionBancoRepository(DapperContext context, ILogService log)
     {
         _context = context;
@@ -32,7 +42,8 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
                 ab.fechamod AS FechaMod,
                 ab.usuariomod AS UsuarioMod,
                 am.snombre AS Moneda,
-                am.lmoneda_id AS LMonedaId
+                am.lmoneda_id AS LMonedaId,
+                IFNULL(ab.bpagoempresa, 0) AS BPagoEmpresa
             FROM administracionbanco ab
             INNER JOIN administracionmoneda am ON am.lmoneda_id = ab.lmoneda_id
             WHERE ab.estado = 1;
@@ -72,7 +83,8 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
                 estado = @Estado,
                 fechamod = NOW(),
                 usuariomod = @Usuario,
-                lmoneda_id = @LMonedaId
+                lmoneda_id = @LMonedaId,
+                bpagoempresa = @BPagoEmpresa
             WHERE lbanco_id = @LBancoId;
         ";
 
@@ -81,6 +93,15 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
         try
         {
             using var connection = _context.CreateConnection();
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+
+            // Solo puede existir un banco de pago de la empresa.
+            if (data.BPagoEmpresa == 1)
+            {
+                await connection.ExecuteAsync(QUERY_DESMARCAR_PAGO_EMPRESA,
+                    new { LBancoId = data.LBancoId, data.Usuario }, transaction);
+            }
 
             var rows = await connection.ExecuteAsync(query, new
             {
@@ -89,8 +110,11 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
                 data.Estado,
                 data.Usuario,
                 data.LBancoId,
-                data.LMonedaId
-            });
+                data.LMonedaId,
+                BPagoEmpresa = data.BPagoEmpresa == 1 ? 1 : 0
+            }, transaction);
+
+            if (rows > 0) transaction.Commit(); else transaction.Rollback();
 
             bool success = rows > 0;
             string mensaje = success ? "Registro actualizado correctamente." : "No se encontró el registro o no se realizaron cambios.";
@@ -112,9 +136,9 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
 
         const string query = @"
             INSERT INTO administracionbanco 
-            (snombre, scodigo, estado, usuarioadd, usuariomod, fechaadd, fechamod, lmoneda_id)
+            (snombre, scodigo, estado, usuarioadd, usuariomod, fechaadd, fechamod, lmoneda_id, bpagoempresa)
             VALUES 
-            (@SNombre, @SCodigo, @Estado, @Usuario, @Usuario, NOW(), NOW(), @LMonedaId);
+            (@SNombre, @SCodigo, @Estado, @Usuario, @Usuario, NOW(), NOW(), @LMonedaId, @BPagoEmpresa);
         ";
 
         _log.Info(LogTransaccionId, NOMBREARCHIVO, nombreMetodo, $"Inicio de metodo [script: {query}]");
@@ -122,6 +146,15 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
         try
         {
             using var connection = _context.CreateConnection();
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+
+            // Solo puede existir un banco de pago de la empresa.
+            if (data.BPagoEmpresa == 1)
+            {
+                await connection.ExecuteAsync(QUERY_DESMARCAR_PAGO_EMPRESA,
+                    new { LBancoId = 0, data.Usuario }, transaction);
+            }
 
             var rows = await connection.ExecuteAsync(query, new
             {
@@ -129,8 +162,11 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
                 data.SCodigo,
                 data.Estado,
                 Usuario = data.Usuario,
-                data.LMonedaId
-            });
+                data.LMonedaId,
+                BPagoEmpresa = data.BPagoEmpresa == 1 ? 1 : 0
+            }, transaction);
+
+            if (rows > 0) transaction.Commit(); else transaction.Rollback();
 
             bool success = rows > 0;
             string mensaje = success ? "Registro insertado correctamente." : "No se realizó el guardado.";
@@ -154,6 +190,7 @@ public class AdministracionBancoRepository : IAdministracionBancoRepository
             UPDATE administracionbanco 
             SET
                 estado = 0,
+                bpagoempresa = 0,
                 usuariomod = @Usuario,
                 fechamod = NOW()
             WHERE lbanco_id = @LBancoId;

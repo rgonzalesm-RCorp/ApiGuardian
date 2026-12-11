@@ -15,4 +15,8 @@ public class ItemPlanCarrera
     public string? NivelConsolidado { get; set; }
     public int Escalados { get; set; }
     public bool SubieronNivel { get; set; }
+    // reportesmontesion.Produccion: producción total de la red del ciclo.
+    public decimal ProduccionRed { get; set; }
+    // reportesmontesion.puntosacumulados: producción válida (después del límite VME).
+    public decimal ProduccionValida { get; set; }
 }

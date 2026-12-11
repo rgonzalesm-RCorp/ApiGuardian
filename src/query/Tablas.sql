@@ -19,6 +19,9 @@ insert into administracionmoneda (snombre) values
 
 alter table administracioncontacto add lbanco_id INT DEFAULT 0; -- not
 
+-- Banco con el que paga la empresa (solo uno puede estar marcado). Usado en el reporte Consolidado comisiones.
+ALTER TABLE administracionbanco ADD bpagoempresa TINYINT(1) NOT NULL DEFAULT 0;
+
  CREATE TABLE administracionestadocontrato (
     lestadocontrato_id INT PRIMARY KEY,
     snombre VARCHAR(100) NOT NULL,

@@ -10,6 +10,7 @@ public class ListaAdministracionBanco
     public DateTime? FechaMod { get; set; }
     public string? UsuarioMod { get; set; }
     public string? Moneda { get; set; }
+    public int BPagoEmpresa { get; set; }
 }
 public class AdministracionBanco
 {
@@ -18,6 +19,7 @@ public class AdministracionBanco
     public string? SCodigo { get; set; }
     public int LMonedaId { get; set; }
     public int Estado { get; set; }
+    public int BPagoEmpresa { get; set; }
     public string? Usuario { get; set; }
 }
 public class ListaMoneda

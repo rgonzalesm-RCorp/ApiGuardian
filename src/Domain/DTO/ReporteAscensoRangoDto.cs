@@ -8,6 +8,10 @@ public class ItemAscensoRango
     public string? Ciudad { get; set; }
     public string? Pais { get; set; }
     public int PuntosAlcanzado { get; set; }
+    // reportesmontesion.Produccion: producción total de la red del ciclo.
+    public decimal ProduccionRed { get; set; }
+    // reportesmontesion.puntosacumulados: producción válida (después del límite VME).
+    public decimal ProduccionValida { get; set; }
     public string? NivelAlcanzado { get; set; }
     public string? Adicional { get; set; }
     public string? RangosTotalesAscendidos { get; set; }

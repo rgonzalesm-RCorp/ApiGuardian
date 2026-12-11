@@ -17,6 +17,9 @@ public sealed class MonteSionArbolNodo
     public int Nivel { get; set; }
     public string Ruta { get; set; } = string.Empty;
     public int CantidadHijos { get; set; }
+    public string? STelefonoMovil { get; set; }
+    // Suma de dprecio de los contratos del ciclo donde la persona es el asesor.
+    public decimal MontoVentas { get; set; }
 }
 
 // Respuesta de consulta de una persona: ella misma, sus padres y sus hijos directos.

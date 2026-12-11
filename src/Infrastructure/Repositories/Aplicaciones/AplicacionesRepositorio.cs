@@ -27,7 +27,8 @@ public partial class AplicacionesRepositorio : IAplicacionesRepositorio
         ILogService registro,
         IConfiguration configuracion,
         IHttpClientFactory fabricaHttpClient,
-        CambioDolarService cambioDolar
+        CambioDolarService cambioDolar,
+        ConfiguracionAplicaciones configuracionAplicaciones
     )
     {
         _guardianContext = guardianContext;
@@ -36,7 +37,8 @@ public partial class AplicacionesRepositorio : IAplicacionesRepositorio
         _configuracion = configuracion;
         _fabricaHttpClient = fabricaHttpClient;
         _cambioDolar = cambioDolar;
-        _configuracionAplicaciones = _configuracion.GetSection("Aplicaciones").Get<ConfiguracionAplicaciones>() ?? new ConfiguracionAplicaciones();
+        // Viene de Program.cs, leída solo de appsettings.json (no depende del ambiente).
+        _configuracionAplicaciones = configuracionAplicaciones;
     }
 
     public async Task<(RespuestaVistaPreviaAplicaciones Datos, bool Exito, string Mensaje)> VistaPrevia(string logTransaccionId, int lCicloId)

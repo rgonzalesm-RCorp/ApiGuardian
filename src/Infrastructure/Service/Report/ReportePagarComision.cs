@@ -103,13 +103,18 @@ namespace ApiGuardian.Infrastructure.Services.Pdf
                             }
                             columns.RelativeColumn(1.5f);
                             columns.RelativeColumn(1.5f);
+                            // Forma Pago, Moneda Destino, Entidad Destino, Fecha Solicitud
+                            columns.RelativeColumn(1f);
+                            columns.RelativeColumn(1f);
+                            columns.RelativeColumn(1f);
+                            columns.RelativeColumn(1.5f);
                         });
 
                         // Encabezado
                         table.Header(header =>
                         {
                             header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Tipo Cuenta.").FontSize(5).AlignLeft();
-                            header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Cod. Banco").FontSize(5).AlignLeft();
+                            header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Cod. Cliente").FontSize(5).AlignLeft();
                             header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Cta. Banco").FontSize(5).AlignLeft();
                             header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Ciudad").FontSize(5).AlignLeft();
                             header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Asesor").FontSize(5).AlignLeft();
@@ -125,6 +130,10 @@ namespace ApiGuardian.Infrastructure.Services.Pdf
                             }
                             header.Cell().Element(EstiloReporte.HeaderCellStyle).Text($"Total Descuento {_moneda}").FontSize(5).AlignRight();
                             header.Cell().Element(EstiloReporte.HeaderCellStyle).Text($"Total Pagar {_moneda}").FontSize(5).AlignRight();
+                            header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Forma Pago").FontSize(5).AlignCenter();
+                            header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Moneda Destino").FontSize(5).AlignCenter();
+                            header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Entidad Destino").FontSize(5).AlignCenter();
+                            header.Cell().Element(EstiloReporte.HeaderCellStyle).Text("Fecha Solicitud").FontSize(5).AlignCenter();
                         });
 
                         // Filas
@@ -173,7 +182,7 @@ namespace ApiGuardian.Infrastructure.Services.Pdf
                         foreach (var v in _data)
                         {
                             table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.TipoCuenta).AlignLeft();
-                            table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.CodigoBanco).AlignLeft();
+                            table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.CodigoCliente).AlignLeft();
                             table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.CuentaBanco).AlignLeft();
                             table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.Ciudad).AlignLeft();
                             table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.NombreCompleto).AlignLeft();
@@ -208,6 +217,10 @@ namespace ApiGuardian.Infrastructure.Services.Pdf
                                 .Text(montoTotal.ToString("N2"))
                                 .FontSize(5)
                                 .AlignRight();
+                            table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.FormaPago?.ToString() ?? "").FontSize(5).AlignCenter();
+                            table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.MonedaDestino?.ToString() ?? "").FontSize(5).AlignCenter();
+                            table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.EntidadDestino ?? "").FontSize(5).AlignCenter();
+                            table.Cell().Element(EstiloReporte.PagarComisionBodyCellStyle).Text(v.FechaSolicitud.ToString("dd/MM/yyyy")).FontSize(5).AlignCenter();
                         }
                         table.Footer(footer =>
                         {
@@ -237,6 +250,8 @@ namespace ApiGuardian.Infrastructure.Services.Pdf
                             totalDescuento = _data.Sum(item => item.TotalDescuento);
                             table.Cell().Element(EstiloReporte.HeaderCellStyle).Text(totalDescuento.ToString("N2")).FontSize(6).AlignRight().Bold();
                             table.Cell().Element(EstiloReporte.HeaderCellStyle).Text(totalGeneral.ToString("N2")).FontSize(6).AlignRight().Bold();
+                            // Columnas Forma Pago .. Fecha Solicitud: sin total
+                            table.Cell().ColumnSpan(4).Element(EstiloReporte.HeaderCellStyle).Text("").FontSize(6);
                         });
                         
                     });
