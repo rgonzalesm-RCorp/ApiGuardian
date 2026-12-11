@@ -1,7 +1,7 @@
 public class RptPagarComision
 {
     public string? TipoCuenta { get; set; }
-    public string? CodigoBanco { get; set; }
+    public string? CodigoCliente { get; set; }
     public string? CuentaBanco { get; set; }
     public string? Ciudad { get; set; }
     public string? NombreCompleto { get; set; }
@@ -16,6 +16,11 @@ public class RptPagarComision
     public decimal ComisionDespuesRetencion { get; set; }
     public decimal TotalDescuento { get; set; }
     public string? Ciclo { get; set; }
+    // Vacios (null) cuando el contacto no tiene banco registrado en administracionbanco.
+    public int? FormaPago { get; set; }
+    public int? MonedaDestino { get; set; }
+    public string? EntidadDestino { get; set; }
+    public DateTime FechaSolicitud { get; set; }
 }
 public class EmpresaHeaderPagarComision
 {

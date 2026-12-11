@@ -3,6 +3,8 @@ using ClosedXML.Excel;
 
 public class PagarComisionxls
 {
+    // Columnas al final: Forma Pago, Moneda Destino, Entidad Destino, Fecha Solicitud.
+    private const int ColumnasDatosPago = 4;
  
 
     public async Task<(bool success, string base64)> GetPagarComisionXls(
@@ -89,6 +91,7 @@ public class PagarComisionxls
             worksheet.Cell(currentRow, rowAux).Value = item.TotalDescuento;
             rowAux += 1;
             worksheet.Cell(currentRow, rowAux).Value = montoTotal;
+            EscribirDatosPago(worksheet, currentRow, rowAux + 1, item);
             currentRow++;
         }
 
@@ -131,13 +134,20 @@ public class PagarComisionxls
         ws.Column(rowAux).Width = 16;
         ws.Column(rowAux).Style.NumberFormat.Format = "#,##0.00";
         ws.Column(rowAux).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-        
+
+        // Forma Pago, Moneda Destino, Entidad Destino, Fecha Solicitud
+        for (int i = 1; i <= ColumnasDatosPago; i++)
+        {
+            ws.Column(rowAux + i).Width = 16;
+            ws.Column(rowAux + i).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        }
+        ws.Column(rowAux + ColumnasDatosPago).Style.NumberFormat.Format = "dd/MM/yyyy";
     }
     private static void CrearEncabezados(IXLWorksheet ws, int row, List<EmpresaHeaderPagarComision> headerEmpresa, string moneda)
     {
         int rowAux = 9;
         ws.Cell(row, 2).Value = "TIPO CTA";
-        ws.Cell(row, 3).Value = "COD. BANCO";
+        ws.Cell(row, 3).Value = "COD. CLIENTE";
         ws.Cell(row, 4).Value = "CTA. BANCO";
         ws.Cell(row, 5).Value = "CIUDAD";
         ws.Cell(row, 6).Value = "ASESOR";
@@ -156,6 +166,10 @@ public class PagarComisionxls
         ws.Cell(row, rowAux).Value = $"TOTAL DESCUENTO {moneda}";
         rowAux += 1;
         ws.Cell(row, rowAux).Value = $"TOTAL A PAGAR {moneda}";
+        ws.Cell(row, ++rowAux).Value = "FORMA PAGO";
+        ws.Cell(row, ++rowAux).Value = "MONEDA DESTINO";
+        ws.Cell(row, ++rowAux).Value = "ENTIDAD DESTINO";
+        ws.Cell(row, ++rowAux).Value = "FECHA SOLICITUD";
 
         var range = ws.Range(row, 2, row, rowAux);
         range.Style.Font.Bold = true;
@@ -168,7 +182,7 @@ public class PagarComisionxls
     private static void EscribirFilaDetalle(IXLWorksheet ws, int row, RptPagarComision item)
     {
         ws.Cell(row, 2).Value = item.TipoCuenta;
-        ws.Cell(row, 3).Value = item.CodigoBanco;
+        ws.Cell(row, 3).Value = item.CodigoCliente;
         ws.Cell(row, 4).Value = item.CuentaBanco;
         ws.Cell(row, 5).Value = item.Ciudad;
         ws.Cell(row, 6).Value = item.NombreCompleto;
@@ -181,6 +195,14 @@ public class PagarComisionxls
             item.BonoPar -
             item.Descuento -
             item.Retencion;*/
+    }
+    private static void EscribirDatosPago(IXLWorksheet ws, int row, int col, RptPagarComision item)
+    {
+        // Contacto sin banco: Forma Pago, Moneda Destino y Entidad Destino quedan vacios.
+        if (item.FormaPago.HasValue) ws.Cell(row, col).Value = item.FormaPago.Value;
+        if (item.MonedaDestino.HasValue) ws.Cell(row, col + 1).Value = item.MonedaDestino.Value;
+        ws.Cell(row, col + 2).Value = item.EntidadDestino ?? string.Empty;
+        ws.Cell(row, col + 3).Value = item.FechaSolicitud;
     }
     private static void EscribirTotalizador(
         IXLWorksheet ws,
@@ -233,7 +255,7 @@ public class PagarComisionxls
         ws.Cell(row, rowAux).Style.Font.Bold = true;
         ws.Cell(row, rowAux).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
-        var range = ws.Range(row, 2, row, (10 + headerEmpresa.Count));
+        var range = ws.Range(row, 2, row, (10 + ColumnasDatosPago + headerEmpresa.Count));
         range.Style.Fill.BackgroundColor = XLColor.LightGray;
         range.Style.Border.TopBorder = XLBorderStyleValues.Thin;
         range.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
@@ -242,7 +264,7 @@ public class PagarComisionxls
     }
     private static void AplicarBordes(IXLWorksheet ws, int headerRow, int totalRow, List<EmpresaHeaderPagarComision> headerEmpresa)
     {
-        var detailRange = ws.Range(headerRow, 2, totalRow - 1, (10 + headerEmpresa.Count));
+        var detailRange = ws.Range(headerRow, 2, totalRow - 1, (10 + ColumnasDatosPago + headerEmpresa.Count));
         detailRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         detailRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
     }

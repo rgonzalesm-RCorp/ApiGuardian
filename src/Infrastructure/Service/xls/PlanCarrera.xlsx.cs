@@ -6,7 +6,7 @@ public class PlanCarreraXls
     {
         if (listado.Count == 0) return Task.FromResult((false, string.Empty));
         var equivalente = moneda == "SUS";
-        var columnas = new List<string> { "#", "CODIGO DE CLIENTE", "NRO DE CUENTA", "EMPRENDEDOR INDEPENDIENTE", "DOC. DE IDENTIDAD", $"IMPORTE {moneda}" };
+        var columnas = new List<string> { "#", "CODIGO DE CLIENTE", "NRO DE CUENTA", "EMPRENDEDOR INDEPENDIENTE", "DOC. DE IDENTIDAD", "PROD. RED", "PROD. VÁLIDA", $"IMPORTE {moneda}" };
         if (equivalente) columnas.Add("MONTO BS");
         columnas.AddRange(["FECHA DE SOLIC. DE PAGO", "FORMA DE PAGO", "MONEDA DE DESTINO", "ENTIDAD DESTINO", "SUCURSAL DESTINO", "GLOSA", "EMPRESA QUE ASUME"]);
         using var libro = new XLWorkbook(); var hoja = libro.Worksheets.Add("Bono Monte Sion"); const int encabezado = 3;
@@ -16,13 +16,13 @@ public class PlanCarreraXls
         var fila = encabezado + 1;
         foreach (var i in listado)
         {
-            var c = 1; hoja.Cell(fila, c++).Value = i.Nro; hoja.Cell(fila, c++).Value = i.Codigo ?? string.Empty; hoja.Cell(fila, c++).Value = i.Cuenta ?? string.Empty; hoja.Cell(fila, c++).Value = i.Nombre ?? string.Empty; hoja.Cell(fila, c++).Value = i.Carnet ?? string.Empty; hoja.Cell(fila, c++).Value = i.Monto;
+            var c = 1; hoja.Cell(fila, c++).Value = i.Nro; hoja.Cell(fila, c++).Value = i.Codigo ?? string.Empty; hoja.Cell(fila, c++).Value = i.Cuenta ?? string.Empty; hoja.Cell(fila, c++).Value = i.Nombre ?? string.Empty; hoja.Cell(fila, c++).Value = i.Carnet ?? string.Empty; hoja.Cell(fila, c++).Value = i.ProduccionRed; hoja.Cell(fila, c++).Value = i.ProduccionValida; hoja.Cell(fila, c++).Value = i.Monto;
             if (equivalente) hoja.Cell(fila, c++).Value = i.Monto * tipoCambioOficial;
             hoja.Cell(fila, c++).Value = DateTime.Today; hoja.Cell(fila, c++).Value = string.Empty; hoja.Cell(fila, c++).Value = string.Empty; hoja.Cell(fila, c++).Value = string.Empty; hoja.Cell(fila, c++).Value = i.Ciudad ?? string.Empty; hoja.Cell(fila, c++).Value = i.SubieronNivel ? $"BONO MONTE SION {i.Ciclo?.ToUpper()} - ASCENSO AL RANGO {i.NivelAlcanzadoCiclo?.ToUpper()}" : $"BONO MONTE SION {i.Ciclo?.ToUpper()}"; hoja.Cell(fila, c).Value = string.Empty; fila++;
         }
-        hoja.Cell(fila, 1).Value = "TOTAL:"; hoja.Range(fila, 1, fila, 5).Merge(); hoja.Cell(fila, 6).Value = listado.Sum(i => i.Monto); if (equivalente) hoja.Cell(fila, 7).Value = listado.Sum(i => i.Monto) * tipoCambioOficial;
+        hoja.Cell(fila, 1).Value = "TOTAL:"; hoja.Range(fila, 1, fila, 7).Merge(); hoja.Cell(fila, 8).Value = listado.Sum(i => i.Monto); if (equivalente) hoja.Cell(fila, 9).Value = listado.Sum(i => i.Monto) * tipoCambioOficial;
         var total = hoja.Range(fila, 1, fila, columnas.Count).Style; total.Font.Bold = true; total.Font.FontColor = XLColor.White; total.Fill.BackgroundColor = XLColor.FromHtml("00B050");
-        var tabla = hoja.Range(encabezado, 1, fila, columnas.Count); tabla.Style.Border.OutsideBorder = XLBorderStyleValues.Thin; tabla.Style.Border.InsideBorder = XLBorderStyleValues.Thin; hoja.Range(encabezado + 1, 6, fila, equivalente ? 7 : 6).Style.NumberFormat.Format = "#,##0.00"; hoja.Range(encabezado + 1, equivalente ? 8 : 7, fila - 1, equivalente ? 8 : 7).Style.DateFormat.Format = "dd/MM/yyyy"; hoja.SheetView.FreezeRows(encabezado); hoja.Range(encabezado, 1, fila - 1, columnas.Count).SetAutoFilter();
+        var tabla = hoja.Range(encabezado, 1, fila, columnas.Count); tabla.Style.Border.OutsideBorder = XLBorderStyleValues.Thin; tabla.Style.Border.InsideBorder = XLBorderStyleValues.Thin; hoja.Range(encabezado + 1, 6, fila, equivalente ? 9 : 8).Style.NumberFormat.Format = "#,##0.00"; hoja.Range(encabezado + 1, equivalente ? 10 : 9, fila - 1, equivalente ? 10 : 9).Style.DateFormat.Format = "dd/MM/yyyy"; hoja.SheetView.FreezeRows(encabezado); hoja.Range(encabezado, 1, fila - 1, columnas.Count).SetAutoFilter();
         for (var c = 1; c <= columnas.Count; c++) hoja.Column(c).AdjustToContents();
         using var stream = new MemoryStream(); libro.SaveAs(stream); return Task.FromResult((true, Convert.ToBase64String(stream.ToArray())));
     }

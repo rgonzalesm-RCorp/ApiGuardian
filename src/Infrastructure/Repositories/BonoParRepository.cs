@@ -28,7 +28,10 @@ public class BonoParRepository : IBonoParRepository
         {
             using var connection = _context.CreateConnection();
 
-            var Lista = await connection.QueryAsync<ItemBonoPar>(query, new {Inicio, Fin});
+            var Lista = (await connection.QueryAsync<ItemBonoPar>(query, new {Inicio, Fin})).ToList();
+            // Sin ganadores no se consulta el detalle: la consulta quedaría con "IN ()" y fallaría.
+            if (Lista.Count == 0)
+                return (Lista, true, "No existen ganadores de bono par.");
             string LContratoIdString = string.Join(",", 
                 Lista.Select(x => x.LContratoId)
                     .Where(x => !string.IsNullOrEmpty(x))

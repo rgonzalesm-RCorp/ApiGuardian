@@ -235,6 +235,14 @@ public sealed class ProcesoComisionesService : IProcesoComisionesService
                     item.SCuotaInicial = limite;
             }
 
+            var xls = new VentasCnxXls().Generar(
+                ventas.Data.ToList(),
+                (contratos.Data ?? Enumerable.Empty<ItemVentaComision>()).ToList(),
+                fechas.Inicio,
+                fechas.Fin,
+                moneda.Moneda.ToString()
+            );
+
             return (
                 ventas.Success,
                 ventas.Mensaje,
@@ -242,6 +250,8 @@ public sealed class ProcesoComisionesService : IProcesoComisionesService
                 {
                     VtaCnx = ventas.Data,
                     VtaGrd = contratos.Data,
+                    fileNameXls = $"VENTAS CNX CICLO {cicloId}.xlsx",
+                    base64Xls = xls.Base64,
                     controlPasos = new
                     {
                         ejecutado = PasosDiccionario.OBTENER_VENTAS != paso.Data.nombre,

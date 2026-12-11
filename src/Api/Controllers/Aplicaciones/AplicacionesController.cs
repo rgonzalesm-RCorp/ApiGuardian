@@ -9,7 +9,7 @@ namespace CleanDapperApi.Api.Controllers;
 [Route("api/aplicaciones")]
 public class AplicacionesController : ControllerBase
 {
-    private const int CicloReprocesoGrupoSion = 147;
+    private const int CicloReprocesoGrupoSion = 150;
     private readonly IAplicacionesService _service;
     private readonly IAplicacionesBackgroundQueue _backgroundQueue;
 

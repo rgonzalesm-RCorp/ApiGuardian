@@ -298,6 +298,8 @@ public sealed class ReportesService : IReportesService
             if (pagar.Data == null || !pagar.Data.Any())
                 return (false, "No existe datos para el ciclo seleccionado", SinArchivo());
             var lista = pagar.Data.ToList();
+            // Fecha Solicitud = fecha de generacion del reporte (la misma para todas las filas).
+            var fechaSolicitud = DateTime.Now.Date;
             var descuentosPorContacto = descuentosAplicaciones.Data
                 .GroupBy(item => item.ContactoId)
                 .ToDictionary(
@@ -309,6 +311,7 @@ public sealed class ReportesService : IReportesService
                 item.ComisionDespuesRetencion =
                     item.Personal + item.BonoPar + item.Residual + item.Grupo - item.Retencion;
                 item.TotalDescuento = descuentosPorContacto.GetValueOrDefault(item.LContactold);
+                item.FechaSolicitud = fechaSolicitud;
             }
             var pdf = Convert.ToBase64String(
                 new ReportePagarComision(lista, listaP, headers, _pagoComisionOpciones.RedistribucionesPorRetencion, moneda.Moneda).GeneratePdf()

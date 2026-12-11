@@ -10,6 +10,7 @@ namespace CleanDapperApi.Api.Services;
 public sealed class MonteSionService : IMonteSionService
 {
     private const string RangoSinCalificacion = "Sin calificación";
+    private const string NombreArchivo = "MonteSionService.cs";
     private static readonly NumberFormatInfo FormatoMonto = new()
     {
         NumberGroupSeparator = ".",
@@ -19,13 +20,16 @@ public sealed class MonteSionService : IMonteSionService
     private readonly IAdministracionCicloRepository _cicloRepository;
     private readonly IContactosSoloEspecialesService _soloEspecialesService;
     private readonly MonteSionOpciones _opciones;
+    private readonly ILogService _log;
 
     public MonteSionService(
         IMonteSionRepository repository,
         IAdministracionCicloRepository cicloRepository,
         IContactosSoloEspecialesService soloEspecialesService,
-        IOptions<MonteSionOpciones> opciones)
+        IOptions<MonteSionOpciones> opciones,
+        ILogService log)
     {
+        _log = log;
         _soloEspecialesService = soloEspecialesService;
         _repository = repository;
         _cicloRepository = cicloRepository;
@@ -128,8 +132,34 @@ public sealed class MonteSionService : IMonteSionService
         foreach (var resultado in resultados)
             resultado.Moneda = moneda.ToString();
 
+        var logId = Guid.NewGuid().ToString("N");
+        foreach (var diferencia in ObtenerDiferencias(resultados))
+        {
+            _log.Warning(logId, NombreArchivo, nameof(CalcularRangosAsync),
+                $"Ciclo {cicloId}: contacto {diferencia.EmprendedorId} ({diferencia.EmprendedorNombre}) queda en {diferencia.RangoFinal} " +
+                $"pero su producción válida ({diferencia.ProduccionValidaTotal:N2}) alcanza {diferencia.RangoPorProduccion}.");
+        }
+
         return (true, "Rangos MonteSion calculados correctamente.", resultados);
     }
+
+    // Control de consistencia: contactos cuyo rango final quedó por debajo del rango que da su producción.
+    // Solo avisa; no bloquea el cálculo ni el guardado.
+    public static List<MonteSionDiferenciaRango> ObtenerDiferencias(IEnumerable<MonteSionResultadoRango> resultados) =>
+        resultados
+            .Where(resultado => resultado.Califica && resultado.NivelPorProduccionId > resultado.NivelAlcanzadoId)
+            .Select(resultado => new MonteSionDiferenciaRango
+            {
+                EmprendedorId = resultado.EmprendedorId,
+                Codigo = resultado.Codigo,
+                EmprendedorNombre = resultado.EmprendedorNombre,
+                ProduccionValidaTotal = resultado.ProduccionValidaTotal,
+                NivelAlcanzadoId = resultado.NivelAlcanzadoId,
+                RangoFinal = resultado.RangoFinal,
+                NivelPorProduccionId = resultado.NivelPorProduccionId,
+                RangoPorProduccion = resultado.RangoPorProduccion,
+            })
+            .ToList();
 
     public async Task<(bool Success, string Mensaje, object Data)> ExportarRangosAsync(int cicloId)
     {
@@ -153,12 +183,20 @@ public sealed class MonteSionService : IMonteSionService
         if (!calculo.Success)
             return (false, calculo.Mensaje, new MonteSionGuardadoResultado { CicloId = cicloId });
 
-        return await _repository.GuardarRangosAsync(
+        var guardado = await _repository.GuardarRangosAsync(
             Guid.NewGuid().ToString("N"),
             cicloId,
             string.IsNullOrWhiteSpace(usuario) ? "Sistema" : usuario.Trim(),
             calculo.Data.ToList()
         );
+
+        // El aviso de diferencias acompaña la respuesta del guardado para que lo vea quien cierra el ciclo.
+        var diferencias = ObtenerDiferencias(calculo.Data);
+        guardado.Data.Diferencias = diferencias;
+        var mensaje = diferencias.Count == 0
+            ? guardado.Mensaje
+            : $"{guardado.Mensaje} Atención: {diferencias.Count} contacto(s) con rango final menor al de su producción; revisar Diferencias.";
+        return (guardado.Success, mensaje, guardado.Data);
     }
 
     private MonteSionResultadoRango CalcularRango(
@@ -175,13 +213,41 @@ public sealed class MonteSionService : IMonteSionService
         MonteSionRangoConfiguracion rangoEmprendedor)
     {
         var equipos = ObtenerEquipos(emprendedor.EmprendedorId, contactosPorId, padrePorAsesor, ventasPorEmprendedor);
+        var resultado = CalcularRangoSegunReglas(
+            emprendedor, cicloId, equipos, rangos, nivelActualId, rangoActual,
+            primeraVentaDesdeMayo2026, tieneVentaAntesDeMayo2026, rangoEmprendedor);
+
+        // Control: rango más alto por producción válida, evaluando todos los rangos sin reglas especiales.
+        var porProduccion = EvaluarRangosRecursivamente(rangos, 0, equipos, []);
+        var rangoPorProduccion = porProduccion is null
+            ? null
+            : rangos.First(rango => string.Equals(rango.Nombre, porProduccion.Rango, StringComparison.OrdinalIgnoreCase));
+        resultado.NivelPorProduccionId = rangoPorProduccion?.NivelId ?? 0;
+        resultado.RangoPorProduccion = rangoPorProduccion?.Nombre ?? RangoSinCalificacion;
+        return resultado;
+    }
+
+    // IMPORTANTE: esta regla está copiada en SimulacionService.MonteSion.cs (CalcularRangoMonteSion).
+    // Cualquier cambio aquí se debe repetir allá.
+    private MonteSionResultadoRango CalcularRangoSegunReglas(
+        MonteSionContactoRed emprendedor,
+        int cicloId,
+        List<MonteSionEquipoProduccion> equipos,
+        List<MonteSionRangoConfiguracion> rangos,
+        int nivelActualId,
+        string rangoActual,
+        bool primeraVentaDesdeMayo2026,
+        bool tieneVentaAntesDeMayo2026,
+        MonteSionRangoConfiguracion rangoEmprendedor)
+    {
         var produccionTotal = equipos.Sum(equipo => equipo.ProduccionReal);
 
-        // Desde mayo de 2026, la primera venta ingresa al vendedor como Emprendedor.
+        // Desde mayo de 2026, la primera venta ingresa al vendedor como Emprendedor, salvo que su producción
+        // ya alcance un rango superior: en ese caso toma el rango más alto que califica (ruta normal, con VME).
         // Los vendedores con una venta anterior a mayo de 2026 no califican a Emprendedor y empiezan desde Leader.
         if (nivelActualId < rangoEmprendedor.NivelId)
         {
-            if (primeraVentaDesdeMayo2026)
+            if (primeraVentaDesdeMayo2026 && !AlcanzaRangoSuperiorAEmprendedor(rangos, rangoEmprendedor, equipos))
             {
                 var evaluacionEmprendedor = EvaluarRango(rangoEmprendedor, equipos);
                 evaluacionEmprendedor.Califica = true;
@@ -206,7 +272,7 @@ public sealed class MonteSionService : IMonteSionService
                 };
             }
 
-            if (!tieneVentaAntesDeMayo2026)
+            if (!primeraVentaDesdeMayo2026 && !tieneVentaAntesDeMayo2026)
             {
                 return new MonteSionResultadoRango
                 {
@@ -261,6 +327,13 @@ public sealed class MonteSionService : IMonteSionService
             Evaluaciones = evaluaciones,
         };
     }
+
+    private static bool AlcanzaRangoSuperiorAEmprendedor(
+        List<MonteSionRangoConfiguracion> rangos,
+        MonteSionRangoConfiguracion rangoEmprendedor,
+        IEnumerable<MonteSionEquipoProduccion> equipos) =>
+        EvaluarRangosRecursivamente(
+            rangos.Where(rango => rango.NivelId > rangoEmprendedor.NivelId).ToList(), 0, equipos, []) is not null;
 
     private static MonteSionBeneficioRango CalcularBeneficio(
         MonteSionRangoConfiguracion rango,

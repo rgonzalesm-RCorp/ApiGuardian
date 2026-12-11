@@ -6,6 +6,8 @@ namespace Query.Grd
     public class ScriptGrd
     {
        
+        // Solo cuenta las personas directas que vendieron (mínimo 2). El monto lo asigna
+        // BonoParMontos.Calcular según las personas que vendieron y la moneda del ciclo (BonoResidualService).
         public static string QueryBonoPar()
         {
              
@@ -16,14 +18,6 @@ namespace Query.Grd
                                 , CT.SNombreCompleto SNombreGanador
                                 , CT.scedulaidentidad SCedulaIdentidadGanador
                                 , COUNT(*)PersonaQueVendieron
-                                , case 
-                                    when  TRUNCATE(COUNT(*), 0) BETWEEN 2 AND 3 THEN 200
-                                    when  TRUNCATE(COUNT(*), 0) BETWEEN 4 AND 5 THEN 700
-                                    when  TRUNCATE(COUNT(*), 0) BETWEEN 6 AND 7 THEN 1100
-                                    when  TRUNCATE(COUNT(*), 0) BETWEEN 8 AND 9 THEN 1400
-                                    when  TRUNCATE(COUNT(*), 0) > 10 THEN 2000
-                                    ELSE 0
-                                END Bono
                                 , sum(DAT.CantVta) CantidadVenta
                                 , GROUP_CONCAT(DAT.VId)VendedoresId
                                 , GROUP_CONCAT(DAT.LContratoId)LContratoId
@@ -51,7 +45,7 @@ namespace Query.Grd
                             )DAT 
                             INNER JOIN administracioncontacto CT ON CT.lcontacto_id = DAT.GId
                             GROUP BY CT.lcontacto_id, CT.SNombreCompleto, CT.scedulaidentidad
-                        ) DATG where DATG.Bono > 0 ORDER BY SNombreGanador";
+                        ) DATG where DATG.PersonaQueVendieron >= 2 ORDER BY SNombreGanador";
             return query;
         }
         public static string QueryDetalleBonoPar(string LcontratoId)

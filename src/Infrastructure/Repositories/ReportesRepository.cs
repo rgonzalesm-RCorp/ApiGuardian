@@ -770,7 +770,7 @@ ORDER BY ACT.snombrecompleto, CE.snombre;";
                                                     WHEN ACT.ctienecuenta = 4 THEN 'PAGO TERCEROS'
                                                     ELSE ''
                                                 END TipoCuenta
-                                                , ACT.lcodigobanco CodigoBanco
+                                                , ACT.scodigo CodigoCliente
                                                 , ACT.lcuentabanco CuentaBanco
                                                 , ACT.sciudad Ciudad
                                                 , ACT.snombrecompleto NombreCompleto
@@ -779,6 +779,12 @@ ORDER BY ACT.snombrecompleto, CE.snombre;";
                                                 , (SELECT UPPER(ACL.snombre) FROM administracionciclo ACL WHERE ACL.Lciclo_id = @LCicloId LIMIT 1) Ciclo
                                                 , ACT.scedulaidentidad CedulaIdentidad
                                                 , ACT.lcontacto_id LContactold
+                                                -- Sin banco (Sion Pay, terceros, sin cuenta): las 3 columnas van vacias.
+                                                , CASE WHEN AB.lbanco_id IS NULL THEN NULL
+                                                       WHEN AB.lbanco_id = ABP.lbanco_id THEN 1 ELSE 3 END FormaPago
+                                                , CASE WHEN AB.lbanco_id IS NULL THEN NULL
+                                                       WHEN AB.lbanco_id = ABP.lbanco_id THEN 0 ELSE 1 END MonedaDestino
+                                                , AB.scodigo EntidadDestino
                                             FROM (
                                                 SELECT AVP.lcontacto_id, SUM(AVP.dcomision) Personal, 0 BonoPar, 0 Residual, 0 Grupo, 0 Descuento, 0 Retencion
                                                 FROM administracionventapersonal AVP
@@ -811,6 +817,8 @@ ORDER BY ACT.snombrecompleto, CE.snombre;";
                                                 GROUP BY RET.lcontacto_id
                                             ) COMISION 
                                             INNER JOIN administracioncontacto ACT ON ACT.lcontacto_id = COMISION.lcontacto_id
+                                            LEFT JOIN administracionbanco AB ON AB.lbanco_id = ACT.lbanco_id
+                                            LEFT JOIN administracionbanco ABP ON ABP.bpagoempresa = 1 AND ABP.estado = 1
                                             WHERE ACT.cbaja = 0
                                             GROUP BY COMISION.lcontacto_id";
     #endregion
@@ -842,7 +850,9 @@ ORDER BY ACT.snombrecompleto, CE.snombre;";
                                                     a.nivel_ciclo,
                                                     vp.lciclo_id sciclo, 
                                                     a.subieron_nivel SubieronNivel,
-                                                    a.Produccion Produccion
+                                                    a.Produccion Produccion,
+                                                    a.Produccion ProduccionRed,
+                                                    a.puntosacumulados ProduccionValida
                                                 FROM reportesmontesion a
                                                 INNER JOIN  administracioncontacto ac ON a.lcontacto_id=ac.lcontacto_id 
                                                 INNER JOIN administracionnivel c ON a.nivel_ciclo =c.lnivel_id
@@ -861,6 +871,8 @@ ORDER BY ACT.snombrecompleto, CE.snombre;";
                                                     , b.sciudad Ciudad
                                                     , d.sNombre Pais 
                                                     , a.lpuntosmesrango PuntosAlcanzado
+                                                    , a.Produccion ProduccionRed
+                                                    , a.puntosacumulados ProduccionValida
                                                     , CONCAT(nivelAlcanzado.lnivel_id, ': ', UPPER(nivelAlcanzado.snombre)) NivelAlcanzado
                                                     , (
                                                         SELECT GROUP_CONCAT(UPPER(nivelAscendido.snombre) ORDER BY nivelAscendido.lnivel_id SEPARATOR ' / ')

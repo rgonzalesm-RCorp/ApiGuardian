@@ -9,6 +9,7 @@ public sealed class CambioDolarService
     private readonly DateTime _fechaCorte;
     private readonly decimal _tipoCambioHistorico;
     private readonly decimal _tipoCambioOficial;
+    private readonly DateTime _fechaCorteVentaResidualBs;
 
     public CambioDolarService(IConfiguration configuration)
     {
@@ -18,6 +19,7 @@ public sealed class CambioDolarService
 
         _idsComplejosProyectos = configuracion.IdsComplejosProyectos.ToHashSet();
         _fechaCorte = configuracion.FechaCorte.Date;
+        _fechaCorteVentaResidualBs = configuracion.FechaCorteVentaResidualBs.Date;
         _tipoCambioHistorico = configuracion.TipoCambioHistorico;
         _tipoCambioOficial = configuracion.TipoCambioOficial;
 
@@ -155,8 +157,24 @@ public sealed class CambioDolarService
             return;
         }
 
-        venta.ImporteTotal = ConvertirABolivianos(venta.ImporteTotal, venta.IdAlmacen);
+        // Ventas anteriores al corte de venta residual: todo el importe (cualquier proyecto) × TC histórico.
+        venta.ImporteTotal = EsVentaResidualHistoricaBs(venta.Fecha, moneda)
+            ? Redondear(venta.ImporteTotal * _tipoCambioHistorico)
+            : ConvertirABolivianos(venta.ImporteTotal, venta.IdAlmacen);
     }
+
+    // ===== Cuota/venta residual en ciclo BS =====
+    // Ventas con fecha anterior a cambioDolar.fechaCorteVentaResidualBs (2026-11-30): sus montos
+    // (importe de la cuota y comisión mensual Mens_Pagar) se expresan en BOB al TC histórico, sin importar el proyecto.
+    // En ciclos SUS no se aplica.
+    public bool EsVentaResidualHistoricaBs(DateTime fechaVenta, MonedaCiclo moneda) =>
+        moneda == MonedaCiclo.BS && fechaVenta.Date < _fechaCorteVentaResidualBs;
+
+    // Factor para la comisión mensual (Mens_Pagar) de la cuota/venta residual: TC histórico o 1.
+    public decimal FactorComisionVentaResidual(DateTime fechaVenta, MonedaCiclo moneda) =>
+        EsVentaResidualHistoricaBs(fechaVenta, moneda) ? _tipoCambioHistorico : 1m;
+
+    public decimal RedondearMonto(decimal valor) => Redondear(valor);
 
     public void Convertir(UpgradeSolicitudDto solicitud, MonedaCiclo moneda)
     {
@@ -206,5 +224,6 @@ public sealed class CambioDolarService
         public DateTime FechaCorte { get; set; } = new(2026, 6, 30);
         public decimal TipoCambioHistorico { get; set; } = 6.97m;
         public decimal TipoCambioOficial { get; set; } = 7m;
+        public DateTime FechaCorteVentaResidualBs { get; set; } = new(2026, 11, 30);
     }
 }
