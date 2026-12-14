@@ -10,6 +10,9 @@
     }
   },
   "AllowedHosts": "*",
+  "Whatsapp": {
+    "VerifyToken": "<token-verificacion-whatsapp>"
+  },
   "HabilidacionesParaNoComprimirRed": [],
   "ComplejosMembresia": [85, 29, 58, 95, 98, 101, 102, 103, 105],
   "SoloEspecialesDesdeCicloId": 149,
