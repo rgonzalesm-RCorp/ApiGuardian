@@ -17,4 +17,8 @@ public class AdministracionCuentaBancoController : ControllerBase
     [HttpPut("update")]
     public async Task<IActionResult> UpdateCuentaBanco(DataCuentaBanco data)
     { var r = await _service.ActualizarAsync(data, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); return Ok(new { status = r.Success, mensaje = r.Mensaje, data = "" }); }
+    // Historial de cambios de la cuenta del contacto (Ingreso Cuenta y sincronización Sion Office), más reciente primero.
+    [HttpGet("historial")]
+    public async Task<IActionResult> GetHistorialCuenta([FromHeader(Name = "lContactoId")] int lContactoId)
+    { var r = await _service.ObtenerHistorialAsync(lContactoId, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); return Ok(new { status = r.Success, mensaje = r.Mensaje, data = r.Data }); }
 }

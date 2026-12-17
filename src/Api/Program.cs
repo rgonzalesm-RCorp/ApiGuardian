@@ -10,6 +10,8 @@ using Quartz;
 using ApiGuardian.Api.Jobs.Simulacion;
 using ApiGuardian.Api.Services.Simulacion;
 using ApiGuardian.Application.Interfaces.Simulacion;
+using ApiGuardian.Api.Jobs.SionOffice;
+using ApiGuardian.Application.Interfaces.SionOffice;
 
 
 
@@ -93,6 +95,21 @@ builder.Services.AddQuartz(q =>
         .WithIdentity("SimulacionCadaTresHoras")
         //.WithCronSchedule("0 0 0,1,2,3,4,5,6,7 10-31 * ?", x => x.InTimeZone(zonaHorariaBolivia)));
         .WithCronSchedule("0 15 14 10-31 * ?", x => x.InTimeZone(zonaHorariaBolivia)));
+
+    // Sincronización de cuentas Sion Office -> Guardian (por defecto cada 3 horas, hora Bolivia).
+    var configSyncCuenta = builder.Configuration.GetSection("SionOfficeSyncCuenta")
+        .Get<ConfiguracionSionOfficeSyncCuenta>() ?? new ConfiguracionSionOfficeSyncCuenta();
+    q.AddJob<SionOfficeSyncCuentaJob>(opts => opts.WithIdentity("SionOfficeSyncCuentaJob").StoreDurably());
+    if (configSyncCuenta.Habilitado)
+    {
+        var zonaSyncCuenta = TimeZoneInfo.FindSystemTimeZoneById(configSyncCuenta.ZonaHoraria);
+        q.AddTrigger(t => t
+            .ForJob("SionOfficeSyncCuentaJob")
+            .WithIdentity("SionOfficeSyncCuentaTrigger")
+            .WithCronSchedule(configSyncCuenta.Cron, x => x
+                .InTimeZone(zonaSyncCuenta)
+                .WithMisfireHandlingInstructionDoNothing()));
+    }
 });
 builder.Services.AddQuartzHostedService(q =>
 {
@@ -155,6 +172,8 @@ builder.Services.AddScoped<IAdministracionCicloFacturaService, AdministracionCic
 builder.Services.AddScoped<IProcesoFacturacionService, ProcesoFacturacionService>();
 builder.Services.AddScoped<IAdministracionBancoService, AdministracionBancoService>();
 builder.Services.AddScoped<ISionOfficeService, SionOfficeService>();
+builder.Services.AddScoped<ISionOfficeSyncCuentaRepository, SionOfficeSyncCuentaRepository>();
+builder.Services.Configure<ConfiguracionSionOfficeSyncCuenta>(builder.Configuration.GetSection("SionOfficeSyncCuenta"));
 builder.Services.AddScoped<IAdministracionComplejoService, AdministracionComplejoService>();
 builder.Services.AddScoped<IAdministracionContactoService, AdministracionContactoService>();
 builder.Services.AddScoped<IAdministracionCuentaBancoService, AdministracionCuentaBancoService>();

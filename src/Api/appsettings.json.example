@@ -30,6 +30,13 @@
     "HorasMaximasEnCurso": 12,
     "HabilitarEndpointManual": false
   },
+  "SionOfficeSyncCuenta": {
+    "Habilitado": true,
+    "Cron": "0 0 0/3 * * ?",
+    "ZonaHoraria": "America/La_Paz",
+    "Usuario": "SionOfficeSync",
+    "HabilitarEndpointManual": false
+  },
   "ReporteMensual": {
     "TipoCambioPorCiclo": { "147": 6.97, "148": 6.96, "149": 7.00 }
   },
