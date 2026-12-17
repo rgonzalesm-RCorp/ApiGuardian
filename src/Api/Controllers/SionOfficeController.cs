@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using ApiGuardian.Application.Interfaces;
 using ApiGuardian.Domain.DTO;
+using ApiGuardian.Application.Interfaces.SionOffice;
+using Microsoft.Extensions.Options;
 
 namespace CleanDapperApi.Api.Controllers;
 
@@ -9,8 +11,16 @@ namespace CleanDapperApi.Api.Controllers;
 public class SionOfficeController : ControllerBase
 {
     private readonly ISionOfficeService _service;
+    private readonly ISionOfficeSyncCuentaRepository _syncCuenta;
+    private readonly ConfiguracionSionOfficeSyncCuenta _configSync;
 
-    public SionOfficeController(ISionOfficeService service) => _service = service;
+    public SionOfficeController(ISionOfficeService service, ISionOfficeSyncCuentaRepository syncCuenta,
+        IOptions<ConfiguracionSionOfficeSyncCuenta> configSync)
+    {
+        _service = service;
+        _syncCuenta = syncCuenta;
+        _configSync = configSync.Value;
+    }
 
     private static string NuevoLogId() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
 
@@ -54,5 +64,32 @@ public class SionOfficeController : ControllerBase
     {
         var r = await _service.EliminarCuentaAsync(lCuentaId, usuario, NuevoLogId());
         return Ok(new { status = r.Success, mensaje = r.Mensaje, data = "" });
+    }
+
+    // ---- Sincronización de cuentas Sion Office -> Guardian (job cada 3 horas) ----
+
+    [HttpGet("sync-cuentas")]
+    public async Task<IActionResult> GetCorridasSync([FromQuery] DateTime? desde, [FromQuery] DateTime? hasta, [FromQuery] int limite = 50)
+    {
+        var r = await _syncCuenta.GetCorridas(NuevoLogId(), desde, hasta, Math.Clamp(limite, 1, 500));
+        return Ok(new { status = r.Success, mensaje = r.Mensaje, data = r.Data });
+    }
+
+    [HttpGet("sync-cuentas/{lSyncId:int}")]
+    public async Task<IActionResult> GetDetalleSync(int lSyncId)
+    {
+        var r = await _syncCuenta.GetDetalle(NuevoLogId(), lSyncId);
+        return Ok(new { status = r.Success, mensaje = r.Mensaje, data = r.Data });
+    }
+
+    [HttpPost("sync-cuentas/ejecutar")]
+    public async Task<IActionResult> EjecutarSync([FromHeader(Name = "usuario")] string? usuario)
+    {
+        if (!_configSync.HabilitarEndpointManual)
+            return Ok(new { status = false, mensaje = "La ejecución manual está deshabilitada (SionOfficeSyncCuenta:HabilitarEndpointManual).", data = "" });
+
+        string usuarioCorrida = string.IsNullOrWhiteSpace(usuario) ? _configSync.Usuario : usuario.Trim();
+        var r = await _syncCuenta.Sincronizar(NuevoLogId(), "manual", usuarioCorrida);
+        return Ok(new { status = r.Success, mensaje = r.Mensaje, data = r.Data });
     }
 }

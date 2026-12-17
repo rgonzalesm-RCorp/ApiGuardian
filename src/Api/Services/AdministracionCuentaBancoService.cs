@@ -58,4 +58,17 @@ public sealed class AdministracionCuentaBancoService : IAdministracionCuentaBanc
             return (false, ex.Message);
         }
     }
+
+    public async Task<(bool Success, string Mensaje, object Data)> ObtenerHistorialAsync(int contactoId, string id)
+    {
+        try
+        {
+            var r = await _repository.GetHistorialCuenta(id, contactoId);
+            return (r.Success, r.Mensaje, new { listaHistorial = r.Data });
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message, "");
+        }
+    }
 }

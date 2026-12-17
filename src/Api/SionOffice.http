@@ -131,3 +131,29 @@ usuarioIdSO: {{usuarioSO}}
 
 ### Limpieza (ejecutar en la base de desarrollo, no aquí):
 # DELETE FROM sionofficecuenta WHERE lusuarioidso IN ('PRUEBA-SO-001','PRUEBA-SO-002');
+
+# ---- Sincronización de cuentas Sion Office -> Guardian (PLAN_SIONOFFICE_SYNC_CUENTAS.md) ----
+# Antes: ejecutar src/query/sionoffice_sync_cuenta_log.sql. Para el caso S1 poner
+# SionOfficeSyncCuenta:HabilitarEndpointManual = true en appsettings.json (y volver a false).
+@syncId = 0
+
+### S1. Corrida manual → status true, data con contadores (lActualizados, lYaCoinciden, ...)
+POST {{host}}/api/SionOffice/sync-cuentas/ejecutar
+usuario: prueba-sync
+
+### S2. Repetir S1 inmediatamente → lActualizados = 0 (idempotente)
+POST {{host}}/api/SionOffice/sync-cuentas/ejecutar
+usuario: prueba-sync
+
+### S3. Últimas corridas (cron y manual)
+GET {{host}}/api/SionOffice/sync-cuentas?limite=20
+
+### S4. Corridas por rango de fechas
+GET {{host}}/api/SionOffice/sync-cuentas?desde=2026-12-17&hasta=2026-12-31
+
+### S5. Detalle (antes / después) de una corrida
+GET {{host}}/api/SionOffice/sync-cuentas/{{syncId}}
+
+### H1. Historial de cuenta de un contacto (Ingreso Cuenta + Sion Office), más reciente primero
+GET {{host}}/api/AdministracionCuentaBanco/historial
+lContactoId: 115396

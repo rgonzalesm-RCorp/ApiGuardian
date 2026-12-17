@@ -426,10 +426,17 @@ public sealed class MonteSionRepository : IMonteSionRepository
                 COALESCE(nivel.snombre, 'Asesor Comercial') AS RangoActual
             FROM administracioncontacto vendedor
             LEFT JOIN administracionnivel nivel ON nivel.lnivel_id = vendedor.lnivel_id
+            -- Se evalúa a quien tiene venta personal en el ciclo y a todo contacto de la red comprimida
+            -- del ciclo (vendedor o patrocinador): la red comprimida ya valida la actividad, incluidas las
+            -- habilitaciones y HabilidacionesParaNoComprimirRed, así que no se exige venta personal.
             INNER JOIN (
                 SELECT lcontacto_id AS VendedorId
                 FROM administracionventapersonal
                 WHERE lciclo_id = @CicloId
+                UNION
+                SELECT lcontacto_id FROM red_comprimida WHERE lciclo_id = @CicloId
+                UNION
+                SELECT lasesor_id FROM red_comprimida WHERE lciclo_id = @CicloId
             ) x ON x.VendedorId = vendedor.lcontacto_id
             WHERE vendedor.cbaja = 0;";
         const string produccionQuery = @"

@@ -46,6 +46,7 @@ public interface IAdministracionCuentaBancoService
     Task<(bool Success, string Mensaje, object Data)> ObtenerAsync(int contactoId, string id);
     Task<(bool Success, string Mensaje, object Data)> ObtenerPaginadoAsync(int page, int pageSize, string? search, string id);
     Task<(bool Success, string Mensaje)> ActualizarAsync(DataCuentaBanco data, string id);
+    Task<(bool Success, string Mensaje, object Data)> ObtenerHistorialAsync(int contactoId, string id);
 }
 
 public interface IAdministracionDescuentoCicloTipoService

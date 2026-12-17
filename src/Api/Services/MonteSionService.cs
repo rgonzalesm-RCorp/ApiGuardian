@@ -125,7 +125,8 @@ public sealed class MonteSionService : IMonteSionService
 
                 return resultado;
             })
-            // Datos.Evaluables ya contiene únicamente asesores con venta personal en el ciclo.
+            // Datos.Evaluables trae a quienes tienen venta personal en el ciclo y a todo contacto de la
+            // red comprimida del ciclo (la red ya valida la actividad; no se exige venta personal).
             // Solo se muestran y guardan emprendedores que alcanzaron un rango.
             .Where(resultado => resultado.Califica)
             .ToList();
